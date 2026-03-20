@@ -4,6 +4,7 @@
     <nav class="navbar">
       <div class="nav-brand">MIROFISH</div>
       <div class="nav-links">
+        <BackendModeSwitcher />
         <LanguageSwitcher />
         <a href="https://github.com/666ghj/MiroFish" target="_blank" class="github-link">
           {{ $t('nav.visitGithub') }} <span class="arrow">↗</span>
@@ -65,8 +66,8 @@
           <!-- Schede metriche dati (locale: nessun costo API; cloud: costo indicativo) -->
           <div class="metrics-row">
             <div class="metric-card">
-              <div class="metric-value">{{ $t('home.metricLowCost') }}</div>
-              <div class="metric-label">{{ $t('home.metricCloudDesc') }}</div>
+              <div class="metric-value">{{ isLocalEnv ? $t('home.metricLocalOnly') : $t('home.metricLowCost') }}</div>
+              <div class="metric-label">{{ isLocalEnv ? $t('home.metricLocalDesc') : $t('home.metricCloudDesc') }}</div>
             </div>
             <div class="metric-card">
               <div class="metric-value">{{ $t('home.metricHighAvail') }}</div>
@@ -212,6 +213,8 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import HistoryDatabase from '../components/HistoryDatabase.vue'
 import LanguageSwitcher from '../components/LanguageSwitcher.vue'
+import BackendModeSwitcher from '../components/BackendModeSwitcher.vue'
+import modeState from '../store/backendMode'
 
 const router = useRouter()
 
@@ -232,6 +235,7 @@ const isDragOver = ref(false)
 const fileInput = ref(null)
 
 // Rileva ambiente locale (nessun costo API) vs cloud - basato sulla scelta utente
+const isLocalEnv = computed(() => modeState.mode === 'local')
 
 // Proprietà calcolata: se è possibile inviare
 const canSubmit = computed(() => {
@@ -358,6 +362,24 @@ const startSimulation = () => {
   gap: 12px;
 }
 
+/* Adattamento del mode-switcher per la navbar scura della Home */
+.nav-links :deep(.mode-switcher) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.nav-links :deep(.mode-btn) {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.nav-links :deep(.mode-btn:hover:not(:disabled)) {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.nav-links :deep(.mode-btn.active) {
+  background: var(--orange);
+  color: #FFF;
+}
 
 .github-link {
   color: var(--white);

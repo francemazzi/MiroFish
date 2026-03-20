@@ -19,21 +19,43 @@ else:
 
 class Config:
     """Flask配置类"""
-    
+
     # Flask配置
     SECRET_KEY = os.environ.get('SECRET_KEY', 'mirofish-secret-key')
     DEBUG = os.environ.get('FLASK_DEBUG', 'True').lower() == 'true'
-    
+
     # JSON配置 - 禁用ASCII转义，让中文直接显示（而不是 \uXXXX 格式）
     JSON_AS_ASCII = False
-    
-    # LLM配置（统一使用OpenAI格式）
+
+    # ===== 运行时后端模式 =====
+    # 'local' = 本地模型 (Ollama + Neo4j)
+    # 'api'   = 云端 API (OpenAI/qwen 等)
+    BACKEND_MODE = os.environ.get('BACKEND_MODE', 'local')
+
+    # LLM配置 - 云端 API 模式（统一使用OpenAI格式）
     LLM_API_KEY = os.environ.get('LLM_API_KEY')
     LLM_BASE_URL = os.environ.get('LLM_BASE_URL', 'https://api.openai.com/v1')
     LLM_MODEL_NAME = os.environ.get('LLM_MODEL_NAME', 'gpt-4o-mini')
-    
+
     # Zep配置
     ZEP_API_KEY = os.environ.get('ZEP_API_KEY')
+
+    # LLM配置 - 本地模式 (Ollama)
+    LOCAL_LLM_API_KEY = os.environ.get('LOCAL_LLM_API_KEY', 'ollama')
+    LOCAL_LLM_BASE_URL = os.environ.get('LOCAL_LLM_BASE_URL', 'http://localhost:11434/v1')
+    LOCAL_LLM_MODEL_NAME = os.environ.get('LOCAL_LLM_MODEL_NAME', 'qwen2.5:7b')
+    
+    # Neo4j 本地图谱配置
+    NEO4J_URI = os.environ.get('NEO4J_URI', 'bolt://localhost:7687')
+    NEO4J_USER = os.environ.get('NEO4J_USER', 'neo4j')
+    NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', 'mirofish_password')
+
+    # 嵌入模型配置
+    EMBEDDING_MODEL = os.environ.get('EMBEDDING_MODEL', 'all-MiniLM-L6-v2')
+    EMBEDDING_DEVICE = os.environ.get('EMBEDDING_DEVICE', 'cpu')
+
+    # Cross-encoder 重排序模型（可选）
+    RERANKER_MODEL = os.environ.get('RERANKER_MODEL', 'cross-encoder/ms-marco-MiniLM-L-6-v2')
     
     # 文件上传配置
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB
@@ -67,9 +89,43 @@ class Config:
     def validate(cls):
         """验证必要配置"""
         errors = []
-        if not cls.LLM_API_KEY:
+        mode = _runtime_mode['mode']
+        if mode == 'api' and not cls.LLM_API_KEY:
             errors.append("LLM_API_KEY 未配置")
         if not cls.ZEP_API_KEY:
             errors.append("ZEP_API_KEY 未配置")
+        if not cls.NEO4J_URI:
+            errors.append("NEO4J_URI 未配置")
         return errors
+
+    @classmethod
+    def get_llm_config(cls):
+        """根据当前运行模式返回 LLM 配置"""
+        mode = _runtime_mode['mode']
+        if mode == 'local':
+            return {
+                'api_key': cls.LOCAL_LLM_API_KEY,
+                'base_url': cls.LOCAL_LLM_BASE_URL,
+                'model': cls.LOCAL_LLM_MODEL_NAME,
+            }
+        else:
+            return {
+                'api_key': cls.LLM_API_KEY,
+                'base_url': cls.LLM_BASE_URL,
+                'model': cls.LLM_MODEL_NAME,
+            }
+
+
+# ===== 运行时模式管理 =====
+_runtime_mode = {'mode': Config.BACKEND_MODE}
+
+
+def get_backend_mode():
+    return _runtime_mode['mode']
+
+
+def set_backend_mode(mode):
+    if mode not in ('local', 'api'):
+        raise ValueError(f"Invalid backend mode: {mode}")
+    _runtime_mode['mode'] = mode
 

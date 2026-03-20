@@ -7,6 +7,7 @@
       </div>
 
       <div class="header-center">
+        <BackendModeSwitcher />
         <div class="view-switcher">
           <button
             v-for="mode in ['graph', 'split', 'workbench']"
@@ -83,6 +84,7 @@ import GraphPanel from '../components/GraphPanel.vue'
 import Step1GraphBuild from '../components/Step1GraphBuild.vue'
 import Step2EnvSetup from '../components/Step2EnvSetup.vue'
 import LanguageSwitcher from '../components/LanguageSwitcher.vue'
+import BackendModeSwitcher from '../components/BackendModeSwitcher.vue'
 import { generateOntology, getProject, buildGraph, getTaskStatus, getGraphData } from '../api/graph'
 import { getPendingUpload, clearPendingUpload } from '../store/pendingUpload'
 
