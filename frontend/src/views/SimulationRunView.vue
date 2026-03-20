@@ -5,25 +5,26 @@
       <div class="header-left">
         <div class="brand" @click="router.push('/')">MIROFISH</div>
       </div>
-      
+
       <div class="header-center">
         <div class="view-switcher">
-          <button 
-            v-for="mode in ['graph', 'split', 'workbench']" 
+          <button
+            v-for="mode in ['graph', 'split', 'workbench']"
             :key="mode"
             class="switch-btn"
             :class="{ active: viewMode === mode }"
             @click="viewMode = mode"
           >
-            {{ { graph: '图谱', split: '双栏', workbench: '工作台' }[mode] }}
+            {{ { graph: $t('nav.viewGraph'), split: $t('nav.viewSplit'), workbench: $t('nav.viewWorkbench') }[mode] }}
           </button>
         </div>
+        <LanguageSwitcher />
       </div>
 
       <div class="header-right">
         <div class="workflow-step">
-          <span class="step-num">Step 3/5</span>
-          <span class="step-name">开始模拟</span>
+          <span class="step-num">{{ $t('nav.stepLabel', { current: 3, total: 5 }) }}</span>
+          <span class="step-name">{{ $t('nav.step3Name') }}</span>
         </div>
         <div class="step-divider"></div>
         <span class="status-indicator" :class="statusClass">
@@ -37,7 +38,7 @@
     <main class="content-area">
       <!-- Left Panel: Graph -->
       <div class="panel-wrapper left" :style="leftPanelStyle">
-        <GraphPanel 
+        <GraphPanel
           :graphData="graphData"
           :loading="graphLoading"
           :currentPhase="3"
@@ -47,7 +48,7 @@
         />
       </div>
 
-      <!-- Right Panel: Step3 开始模拟 -->
+      <!-- Right Panel: Step3 Avvia Simulazione -->
       <div class="panel-wrapper right" :style="rightPanelStyle">
         <Step3Simulation
           :simulationId="currentSimulationId"
@@ -69,13 +70,16 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import GraphPanel from '../components/GraphPanel.vue'
 import Step3Simulation from '../components/Step3Simulation.vue'
+import LanguageSwitcher from '../components/LanguageSwitcher.vue'
 import { getProject, getGraphData } from '../api/graph'
 import { getSimulation, getSimulationConfig, stopSimulation, closeSimulationEnv, getEnvStatus } from '../api/simulation'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 // Props
 const props = defineProps({
@@ -87,9 +91,9 @@ const viewMode = ref('split')
 
 // Data State
 const currentSimulationId = ref(route.params.simulationId)
-// 直接在初始化时从 query 参数获取 maxRounds，确保子组件能立即获取到值
+// Ottieni maxRounds dai parametri query durante l'inizializzazione, assicurando che il componente figlio riceva il valore immediatamente
 const maxRounds = ref(route.query.maxRounds ? parseInt(route.query.maxRounds) : null)
-const minutesPerRound = ref(30) // 默认每轮30分钟
+const minutesPerRound = ref(30) // Default 30 minuti per round
 const projectData = ref(null)
 const graphData = ref(null)
 const graphLoading = ref(false)
@@ -115,9 +119,9 @@ const statusClass = computed(() => {
 })
 
 const statusText = computed(() => {
-  if (currentStatus.value === 'error') return 'Error'
-  if (currentStatus.value === 'completed') return 'Completed'
-  return 'Running'
+  if (currentStatus.value === 'error') return t('simulation.statusError')
+  if (currentStatus.value === 'completed') return t('simulation.statusCompleted')
+  return t('simulation.statusRunning')
 })
 
 const isSimulating = computed(() => currentStatus.value === 'processing')
@@ -145,118 +149,118 @@ const toggleMaximize = (target) => {
 }
 
 const handleGoBack = async () => {
-  // 在返回 Step 2 之前，先关闭正在运行的模拟
-  addLog('准备返回 Step 2，正在关闭模拟...')
-  
-  // 停止轮询
+  // Prima di tornare allo Step 2, chiudi la simulazione in esecuzione
+  addLog(t('simulation.goBackPrep'))
+
+  // Ferma il polling
   stopGraphRefresh()
-  
+
   try {
-    // 先尝试优雅关闭模拟环境
+    // Prima tenta la chiusura graceful dell'ambiente di simulazione
     const envStatusRes = await getEnvStatus({ simulation_id: currentSimulationId.value })
-    
+
     if (envStatusRes.success && envStatusRes.data?.env_alive) {
-      addLog('正在关闭模拟环境...')
+      addLog(t('simulation.closingSimulation'))
       try {
-        await closeSimulationEnv({ 
+        await closeSimulationEnv({
           simulation_id: currentSimulationId.value,
           timeout: 10
         })
-        addLog('✓ 模拟环境已关闭')
+        addLog(t('simulation.envClosed'))
       } catch (closeErr) {
-        addLog(`关闭模拟环境失败，尝试强制停止...`)
+        addLog(t('simulation.envCloseError'))
         try {
           await stopSimulation({ simulation_id: currentSimulationId.value })
-          addLog('✓ 模拟已强制停止')
+          addLog(t('simulation.forceStop'))
         } catch (stopErr) {
-          addLog(`强制停止失败: ${stopErr.message}`)
+          addLog(t('simulation.forceStopFailed', { error: stopErr.message }))
         }
       }
     } else {
-      // 环境未运行，检查是否需要停止进程
+      // Ambiente non in esecuzione, verifica se il processo deve essere fermato
       if (isSimulating.value) {
-        addLog('正在停止模拟进程...')
+        addLog(t('simulation.stoppingProcess'))
         try {
           await stopSimulation({ simulation_id: currentSimulationId.value })
-          addLog('✓ 模拟已停止')
+          addLog(t('simulation.simStopped'))
         } catch (err) {
-          addLog(`停止模拟失败: ${err.message}`)
+          addLog(t('simulation.simStopFailed', { error: err.message }))
         }
       }
     }
   } catch (err) {
-    addLog(`检查模拟状态失败: ${err.message}`)
+    addLog(t('simulation.statusCheckFailed', { error: err.message }))
   }
-  
-  // 返回到 Step 2 (环境搭建)
+
+  // Torna allo Step 2 (configurazione ambiente)
   router.push({ name: 'Simulation', params: { simulationId: currentSimulationId.value } })
 }
 
 const handleNextStep = () => {
-  // Step3Simulation 组件会直接处理报告生成和路由跳转
-  // 这个方法仅作为备用
-  addLog('进入 Step 4: 报告生成')
+  // Il componente Step3Simulation gestisce direttamente la generazione del report e la navigazione
+  // Questo metodo serve solo come fallback
+  addLog(t('simulation.goToStep3'))
 }
 
 // --- Data Logic ---
 const loadSimulationData = async () => {
   try {
-    addLog(`加载模拟数据: ${currentSimulationId.value}`)
-    
-    // 获取 simulation 信息
+    addLog(t('simulation.loadingSimData', { id: currentSimulationId.value }))
+
+    // Ottieni le informazioni della simulazione
     const simRes = await getSimulation(currentSimulationId.value)
     if (simRes.success && simRes.data) {
       const simData = simRes.data
-      
-      // 获取 simulation config 以获取 minutes_per_round
+
+      // Ottieni la configurazione della simulazione per minutes_per_round
       try {
         const configRes = await getSimulationConfig(currentSimulationId.value)
         if (configRes.success && configRes.data?.time_config?.minutes_per_round) {
           minutesPerRound.value = configRes.data.time_config.minutes_per_round
-          addLog(`时间配置: 每轮 ${minutesPerRound.value} 分钟`)
+          addLog(t('simulation.timeConfig', { minutes: minutesPerRound.value }))
         }
       } catch (configErr) {
-        addLog(`获取时间配置失败，使用默认值: ${minutesPerRound.value}分钟/轮`)
+        addLog(t('simulation.timeConfigFailed', { minutes: minutesPerRound.value }))
       }
-      
-      // 获取 project 信息
+
+      // Ottieni le informazioni del progetto
       if (simData.project_id) {
         const projRes = await getProject(simData.project_id)
         if (projRes.success && projRes.data) {
           projectData.value = projRes.data
-          addLog(`项目加载成功: ${projRes.data.project_id}`)
-          
-          // 获取 graph 数据
+          addLog(t('simulation.projectLoaded', { id: projRes.data.project_id }))
+
+          // Ottieni i dati del grafo
           if (projRes.data.graph_id) {
             await loadGraph(projRes.data.graph_id)
           }
         }
       }
     } else {
-      addLog(`加载模拟数据失败: ${simRes.error || '未知错误'}`)
+      addLog(t('simulation.simLoadFailed', { error: simRes.error || t('simulation.unknownError') }))
     }
   } catch (err) {
-    addLog(`加载异常: ${err.message}`)
+    addLog(t('simulation.loadException', { error: err.message }))
   }
 }
 
 const loadGraph = async (graphId) => {
-  // 当正在模拟时，自动刷新不显示全屏 loading，以免闪烁
-  // 手动刷新或初始加载时显示 loading
+  // Durante la simulazione, l'aggiornamento automatico non mostra il loading a schermo intero per evitare sfarfallio
+  // Il loading viene mostrato durante l'aggiornamento manuale o il caricamento iniziale
   if (!isSimulating.value) {
     graphLoading.value = true
   }
-  
+
   try {
     const res = await getGraphData(graphId)
     if (res.success) {
       graphData.value = res.data
       if (!isSimulating.value) {
-        addLog('图谱数据加载成功')
+        addLog(t('simulation.graphLoaded'))
       }
     }
   } catch (err) {
-    addLog(`图谱加载失败: ${err.message}`)
+    addLog(t('simulation.graphLoadFailed', { error: err.message }))
   } finally {
     graphLoading.value = false
   }
@@ -273,8 +277,8 @@ let graphRefreshTimer = null
 
 const startGraphRefresh = () => {
   if (graphRefreshTimer) return
-  addLog('开启图谱实时刷新 (30s)')
-  // 立即刷新一次，然后每30秒刷新
+  addLog(t('simulation.graphRefreshEnabled'))
+  // Aggiorna immediatamente, poi ogni 30 secondi
   graphRefreshTimer = setInterval(refreshGraph, 30000)
 }
 
@@ -282,7 +286,7 @@ const stopGraphRefresh = () => {
   if (graphRefreshTimer) {
     clearInterval(graphRefreshTimer)
     graphRefreshTimer = null
-    addLog('停止图谱实时刷新')
+    addLog(t('simulation.graphRefreshDisabled'))
   }
 }
 
@@ -295,13 +299,13 @@ watch(isSimulating, (newValue) => {
 }, { immediate: true })
 
 onMounted(() => {
-  addLog('SimulationRunView 初始化')
-  
-  // 记录 maxRounds 配置（值已在初始化时从 query 参数获取）
+  addLog(t('simulation.simRunViewInit'))
+
+  // Registra la configurazione maxRounds (il valore e' stato ottenuto dai parametri query durante l'inizializzazione)
   if (maxRounds.value) {
-    addLog(`自定义模拟轮数: ${maxRounds.value}`)
+    addLog(t('simulation.customRoundsLog', { rounds: maxRounds.value }))
   }
-  
+
   loadSimulationData()
 })
 
@@ -337,6 +341,9 @@ onUnmounted(() => {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .brand {
@@ -444,4 +451,3 @@ onUnmounted(() => {
   border-right: 1px solid #EAEAEA;
 }
 </style>
-
