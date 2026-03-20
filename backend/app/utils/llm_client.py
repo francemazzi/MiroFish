@@ -12,21 +12,23 @@ from ..config import Config
 
 
 class LLMClient:
-    """LLM客户端"""
-    
+    """LLM客户端 - 根据当前运行模式自动选择 local/api 配置"""
+
     def __init__(
         self,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         model: Optional[str] = None
     ):
-        self.api_key = api_key or Config.LLM_API_KEY
-        self.base_url = base_url or Config.LLM_BASE_URL
-        self.model = model or Config.LLM_MODEL_NAME
-        
+        # 如果没有显式传入参数，使用当前运行模式的配置
+        llm_cfg = Config.get_llm_config()
+        self.api_key = api_key or llm_cfg['api_key']
+        self.base_url = base_url or llm_cfg['base_url']
+        self.model = model or llm_cfg['model']
+
         if not self.api_key:
             raise ValueError("LLM_API_KEY 未配置")
-        
+
         self.client = OpenAI(
             api_key=self.api_key,
             base_url=self.base_url
