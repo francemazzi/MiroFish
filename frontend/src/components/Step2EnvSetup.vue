@@ -634,6 +634,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getLocale } from '../i18n'
 import {
   prepareSimulation,
   getPrepareStatus,
@@ -786,7 +787,8 @@ const startPrepareSimulation = async () => {
     const res = await prepareSimulation({
       simulation_id: props.simulationId,
       use_llm_for_profiles: true,
-      parallel_profile_count: 5
+      parallel_profile_count: 5,
+      language: getLocale()
     })
 
     if (res.success && res.data) {
