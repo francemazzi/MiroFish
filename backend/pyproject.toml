@@ -16,8 +16,11 @@ dependencies = [
     # LLM 相关
     "openai>=1.0.0",
     
-    # Zep Cloud
-    "zep-cloud==3.13.0",
+    # Neo4j 本地图谱
+    "neo4j>=5.20.0",
+
+    # 本地嵌入模型
+    "sentence-transformers>=3.0.0",
     
     # OASIS 社交媒体模拟
     "camel-oasis==0.2.5",
